@@ -1,0 +1,13 @@
+[Unit]
+Description=Pet Paradise
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/pet-paradise
+ExecStart=/usr/bin/node server/index.mjs
+Restart=always
+User=www-data
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

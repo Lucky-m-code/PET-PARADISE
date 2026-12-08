@@ -1,0 +1,6 @@
+{$DOMAIN} {
+	encode gzip zstd
+	reverse_proxy app:4000 {
+		header_up X-Forwarded-For {remote_host}
+	}
+}

@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {verifyPassword,decryptOtp,verifyTotp} from '../server/security.mjs';
+test('admin password and authenticator key can be reset from the server', async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pp-reset-')),db=path.join(dir,'t.sqlite');
+ const base={...process.env,NODE_ENV:'test',DB_FILE:db,APP_SECRET:'x'.repeat(48),ADMIN_EMAIL:'boss@example.com',ADMIN_NAME:'Boss'};
+ const root=path.resolve(import.meta.dirname,'..');
+ const run=(script,extra)=>spawnSync(process.execPath,['--no-warnings',path.join(root,'server',script)],{cwd:dir,env:{...base,...extra},encoding:'utf8'});
+ assert.equal(run('bootstrap-admin.mjs',{ADMIN_PASSWORD:'The-first-password-2026'}).status,0);
+ assert.equal(run('reset-admin.mjs',{ADMIN_PASSWORD:'short',ADMIN_EMAIL:'boss@example.com'}).status,1,'weak password refused');
+ assert.equal(run('reset-admin.mjs',{ADMIN_PASSWORD:'A-brand-new-password-2026',ADMIN_EMAIL:'nobody@example.com'}).status,1,'unknown email refused');
+ const r=run('reset-admin.mjs',{ADMIN_PASSWORD:'A-brand-new-password-2026'});assert.equal(r.status,0,r.stderr);
+ const key=r.stdout.split('\n').map(x=>x.trim()).find(x=>/^[A-Z2-7]{16,}$/.test(x));assert.ok(key,'prints a new authenticator key');
+ const {DatabaseSync}=await import('node:sqlite');const d=new DatabaseSync(db);const u=d.prepare("SELECT password_hash,otp_secret FROM users WHERE email='boss@example.com'").get();
+ assert.ok(await verifyPassword('A-brand-new-password-2026',u.password_hash),'new password works');
+ assert.ok(!(await verifyPassword('The-first-password-2026',u.password_hash)),'old password no longer works');
+ assert.equal(decryptOtp(u.otp_secret,base.APP_SECRET),key,'stored key matches the printed key');
+ d.close();fs.rmSync(dir,{recursive:true,force:true});
+});

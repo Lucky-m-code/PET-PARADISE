@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
+const root=path.resolve(import.meta.dirname,'..');
+const envFile=path.resolve(import.meta.dirname,'..','.env');
+if(fs.existsSync(envFile))process.loadEnvFile(envFile);
+if(!process.env.DB_FILE)process.env.DB_FILE=path.join(root,'data','canine-paradise.sqlite');
+const {db}=await import('./db.mjs');
+const dir=path.join(root,'backups');fs.mkdirSync(dir,{recursive:true});
+const file=path.join(dir,`canine-${new Date().toISOString().replace(/[:.]/g,'-')}.sqlite`);
+db.prepare('VACUUM INTO ?').run(file);
+console.log('Consistent database backup saved:',file);
+console.log('Encrypt and copy the backup to a separate protected storage location.');
+db.close();

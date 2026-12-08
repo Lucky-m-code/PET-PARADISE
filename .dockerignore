@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+data
+backups
+tests
+node_modules
+deploy
+*.md
+*.bat
+.git
